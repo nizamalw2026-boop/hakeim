@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام المحاسبة - النسخة الاحترافية</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com">
+    
+</div>
+    <style>
+   
+        .clock-card { background: #1897f8; padding: 10px; margin-bottom: 15px; text-align: center; border: 3px solid #2ba81d; box-shadow: 1px 5px 5px #316dcd; }
+        .shop-name-banner { font-size: 1.2rem; font-weight: 900; color: var(--danger); display: block; margin-bottom: 5px; }
+        .clock-time { font-size: 1.8rem; font-weight: 900; }
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .action-card { background: #fc9e11; border: 3px solid #316dcd; padding: 15px; text-align: center; cursor: pointer; box-shadow: 3px 3px 0px #316dcd; font-weight: bold; }
+        .section-content { display: none; background: #f; padding: 15px; border: 3px solid #000; min-height: 450px; animation: fadeIn 0.3s; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #000; margin-bottom: 15px; padding-bottom: 5px; }
+        .row-group { display: flex; gap: 10px; margin-bottom: 10px; }
+        .row-group input { flex: 1; margin-bottom: 0 !important; }
+        input, textarea { width: 100%; padding: 10px; border: 2px solid #030503 !important; margin-bottom: 10px; box-sizing: border-box; font-weight: bold; }
+        .btn-save { width: 100%; padding: 12px; background: #12a804; color: #fff; border: none; font-weight: 900; cursor: pointer; }
+        .customer-card { border: 3px solid #050a05; padding: 12px; margin-bottom: 12px; background: #fff; box-shadow: 3px 3px 0px #000; cursor: pointer; }
+        #invoiceModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:1000; justify-content:center; align-items:center; }
+        .invoice-box { background:#e9ece9; padding:20px; width:90%; max-width:420px; border:5px solid #000; overflow-y: auto; max-height: 95vh; }
+        .invoice-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
+        .btn-action { padding: 10px; border: 2px solid #2819f0; font-weight: bold; cursor: pointer; text-align: center; font-size: 12px; text-decoration: none; color: #000; display: flex; align-items: center; justify-content: center; gap: 5px; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="clock-card">
+    <div id="shopHeaderName" class="shop-name-banner">إسم المحل</div>
+    <div id="clock" class="clock-time">00:00:00</div>
+    <div id="date" style="font-weight: 900; font-size: 14px;">..</div>
+</div>
+
+<div id="mainMenu" class="menu-grid">
+    <div class="action-card" onclick="showSection('addSection')"><i class="fas fa-plus-circle fa-2x"></i><br>إضافة زبون</div>
+    <div class="action-card" onclick="showSection('archiveSection')"><i class="fas fa-history fa-2x"></i><br>سجل الزبون</div>
+    <div class="action-card" onclick="showSection('settingsSection')" style="grid-column: span 2; background: #eee;"><i class="fas fa-store fa-2x"></i><br>إعدادات المحل</div>
+</div>
+
+<!-- إعدادات المحل المطورة -->
+<div id="settingsSection" class="section-content">
+    <div class="section-header"><h3>⚙️ إعدادات المحل</h3><button onclick="showMenu()">رجوع</button></div>
+    <label>اسم المحل:</label>
+    <input type="text" id="shopNameInput" placeholder="اكتب اسم المحل هنا...">
+    <label> موبايل صاحب المحل:</label>
+    <input type="number" id="ownerPhoneInput" placeholder="07xxxxxxxxx">
+    <button class="btn-save" onclick="saveShopSettings()">حفظ الإعدادات ✔️</button>
+</div>
+
+<!-- واجهة الإضافة -->
+<div id="addSection" class="section-content">
+    <div class="section-header"><h3 id="formTitle">🆕 سجل جديد</h3><button onclick="showMenu()">رجوع</button></div>
+    <form id="customerForm">
+        <input type="hidden" id="editId">
+        <input type="text" id="custName" placeholder="اسم الزبون" required>
+        <input type="number" id="custPhone" placeholder="رقم الزبون (07XXXXXXXXX)" required>
+        <div class="row-group"><input type="text" id="itemName" placeholder="المادة"><input type="number" id="itemQty" placeholder="العدد" value="1" style="max-width:80px"></div>
+        <div class="row-group"><input type="number" id="sellPrice" placeholder="الإجمالي"><input type="number" id="paidAmount" placeholder="الواصل"></div>
+        <input type="date" id="invDate"><textarea id="notes" placeholder="ملاحظات..."></textarea>
+        <button type="button" class="btn-save" id="saveBtn" onclick="saveData()">حفظ وتصفير ✔️</button>
+    </form>
+</div>
+
+<div id="archiveSection" class="section-content">
+    <div class="section-header"><h3>📙قائمة الزبائن</h3><button onclick="showMenu()">رجوع</button></div>
+    <input type="text" id="searchInput" onkeyup="filter()" placeholder="🔍 ابحث بالاسم..." style="background:#c000; border:1px solid #5c7ef3 !important">
+    <div id="customersList"></div>
+</div>
+
+<div id="invoiceModal"><div class="invoice-box" id="invoiceContent"></div></div>
+
+<script>
+    function updateDT() {
+        const n = new Date();
+        document.getElementById('clock').innerText = n.toLocaleTimeString('en-GB');
+        document.getElementById('date').innerText = n.toLocaleDateString('ar-EG', {weekday:'long', day:'numeric', month:'long'});
+    }
+    setInterval(updateDT, 1000);
+
+    // إدارة الإعدادات
+    function saveShopSettings() {
+        const name = document.getElementById('shopNameInput').value;
+        const phone = document.getElementById('ownerPhoneInput').value;
+        localStorage.setItem('shopName', name);
+        localStorage.setItem('ownerPhone', phone);
+        applyShopSettings();
+        alert("تم حفظ إعدادات المحل بنجاح!");
+        showMenu();
+    }
+
+    function applyShopSettings() {
+        const name = localStorage.getItem('shopName') || "إسم المحل";
+        const phone = localStorage.getItem('ownerPhone') || "";
+        document.getElementById('shopHeaderName').innerText = name;
+        document.getElementById('shopNameInput').value = name;
+        document.getElementById('ownerPhoneInput').value = phone;
+    }
+
+    function clearFields() {
+        document.getElementById('customerForm').reset();
+        document.getElementById('editId').value = '';
+        document.getElementById('formTitle').innerText = 'سجل زبون جديد✒';
+        document.getElementById('invDate').valueAsDate = new Date();
+    }
+
+    function showSection(id) {
+        document.querySelectorAll('.section-content').forEach(s => s.style.display = 'none');
+        document.getElementById('mainMenu').style.display = (id === 'mainMenu') ? 'grid' : 'none';
+        if(id !== 'mainMenu') document.getElementById(id).style.display = 'block';
+        if(id === 'archiveSection') loadRecords();
+        if(id === 'addSection' && !document.getElementById('editId').value) clearFields();
+    }
+
+    function showMenu() { showSection('mainMenu'); }
+
+    function saveData() {
+        const id = document.getElementById('editId').value;
+        const d = {
+            id: id ? parseInt(id) : Date.now(),
+            name: document.getElementById('custName').value,
+            phone: document.getElementById('custPhone').value,
+            item: document.getElementById('itemName').value,
+            qty: document.getElementById('itemQty').value || 1,
+            total: parseFloat(document.getElementById('sellPrice').value) || 0,
+            paid: parseFloat(document.getElementById('paidAmount').value) || 0,
+            date: document.getElementById('invDate').value,
+            notes: document.getElementById('notes').value
+        };
+        if(!d.name || !d.phone) return alert("❌ أكمل البيانات!");
+        let l = JSON.parse(localStorage.getItem('smart_billing_db') || '[]');
+        if(id) { const i = l.findIndex(x => x.id === parseInt(id)); l[i] = d; } else { l.push(d); }
+        localStorage.setItem('smart_billing_db', JSON.stringify(l));
+        alert("✅ تم الحفظ بنجاح");
+        clearFields(); showMenu();
+    }
+
+    function loadRecords() {
+        const container = document.getElementById('customersList');
+        const list = JSON.parse(localStorage.getItem('smart_billing_db') || '[]');
+        container.innerHTML = list.length ? '' : '<center style="padding:20px">لا يوجد بيانات</center>';
+        list.reverse().forEach(c => {
+            container.innerHTML += `<div class="customer-card" data-name="${c.name}" onclick="openInvoice(${c.id})">
+                <div style="display:flex; justify-content:space-between"><b>${c.name}</b> <small>${c.date}</small></div>
+                <div style="font-size:13px">المتبقي: <b style="color:red">${(c.total - c.paid).toLocaleString()}</b></div>
+            </div>`;
+        });
+    }
+
+    function openInvoice(id) {
+        const list = JSON.parse(localStorage.getItem('smart_billing_db'));
+        const c = list.find(x => x.id === id);
+        const remain = c.total - c.paid;
+        const shop = localStorage.getItem('shopName') || "المحل";
+        document.getElementById('invoiceContent').innerHTML = `
+            <div style="padding:10px; border:1px solid #000; background:#fff">
+                <center><h2 style="margin:0; color:var(--danger)">${shop}</h2><hr></center>
+                <p>👤 الزبون: <b>${c.name}</b></p>
+                <p>📦 المادة: <b>${c.item}</b> (${c.qty})</p>
+                <p>💰 الإجمالي: <b>${c.total.toLocaleString()}</b></p>
+                <p>✅ الواصل: <b>${c.paid.toLocaleString()}</b></p>
+                <h3 style="background:#9c9c9c; color:#f70808; text-align:center; padding:10px">المبلغ المتبقي: ${remain.toLocaleString()}</h3>
+                <small>التاريخ: ${c.date}</small><br><small>ملاحظات: ${c.notes || '-'}</small>
+            </div>
+            <div style="margin-top:15px; background:#e8f4fd; padding:10px; border:2px solid #3498db">
+                <label><b>تسديد  مبلغ جديد:</b></label>
+                <input type="number" id="payAmt" placeholder="ادخال المبلغ الواصل الآن...">
+                <button class="btn-save" style="background:#3498db" onclick="addPayment(${c.id})">اضغط التسديد الان 🔄</button>
+            </div>
+            <div class="invoice-actions">
+                <button class="btn-action" style="background:#25D366; color:white; grid-column: span 2" onclick="sendFullWA(${id})"><i class="fab fa-whatsapp"></i> إرسال البيانات للزبون</button>
+                <button class="btn-action" style="background:#f1c40f" onclick="editRec(${id})">تعديل</button>
+                <button class="btn-action" style="background:red; color:white" onclick="deleteRec(${id})">حذف</button>
+                <button class="btn-action" style="grid-column: span 2; background:#e49215" onclick="closeInv()">إغلاق</button>
+            </div>`;
+        document.getElementById('invoiceModal').style.display = 'flex';
+    }
+
+    function addPayment(id) {
+        const val = parseFloat(document.getElementById('payAmt').value) || 0;
+        if(val <= 0) return;
+        let list = JSON.parse(localStorage.getItem('smart_billing_db'));
+        const i = list.findIndex(x => x.id === id);
+        list[i].paid += val;
+        localStorage.setItem('smart_billing_db', JSON.stringify(list));
+        openInvoice(id);
+    }
+
+    function sendFullWA(id) {
+        const list = JSON.parse(localStorage.getItem('smart_billing_db'));
+        const c = list.find(x => x.id === id);
+        const shop = localStorage.getItem('shopName') || "المحل";
+        const ownerPhone = localStorage.getItem('ownerPhone') || "غير متوفر";
+        let p = c.phone.trim();
+        if(p.startsWith('0')) p = '964' + p.substring(1);
+        if(!p.startsWith('964')) p = '964' + p;
+
+        const text = `*📄تحية طيبة من:* ${shop}*%0A` +
+                     `----------------------------%0A` +
+                     `👤 *الزبون:* ${c.name}%0A` +
+                     `📦 *المادة:* ${c.item} (عدد: ${c.qty})%0A` +
+                     `💰 *المبلغ الكلي:* ${c.total.toLocaleString()}%0A` +
+                     `✅ *المبلغ الواصل:* ${c.paid.toLocaleString()}%0A` +
+                     `🛑 *المبلغ المتبقي:* ${(c.total - c.paid).toLocaleString()}%0A` +
+                     `----------------------------%0A` +
+                     `📅 *التاريخ:* ${c.date}%0A` +
+                     `📝 *ملاحظات:* ${c.notes || 'لا يوجد'}%0A` +
+                     `----------------------------%0A` +
+                     `📞 *موبايل المحل:* ${ownerPhone}%0A` +
+                     `يرجى الاتزام في التسديد الشهري المذكور`;
+
+
+        window.location.href = `whatsapp://send?phone=${p}&text=${text}`;
+    }
+
+    function filter() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        document.querySelectorAll('.customer-card').forEach(c => {
+            c.style.display = c.dataset.name.toLowerCase().includes(q) ? 'block' : 'none';
+        });
+    }
+
+    function editRec(id) {
+        const c = JSON.parse(localStorage.getItem('smart_billing_db')).find(x => x.id === id);
+        document.getElementById('editId').value = c.id;
+        document.getElementById('custName').value = c.name;
+        document.getElementById('custPhone').value = c.phone;
+        document.getElementById('itemName').value = c.item;
+        document.getElementById('itemQty').value = c.qty;
+        document.getElementById('sellPrice').value = c.total;
+        document.getElementById('paidAmount').value = c.paid;
+        document.getElementById('invDate').value = c.date;
+        document.getElementById('notes').value = c.notes;
+        document.getElementById('formTitle').innerText = '📝 تعديل البيانات';
+        closeInv(); showSection('addSection');
+    }
+
+    function deleteRec(id) { if(confirm("حذف؟")) { 
+        let l = JSON.parse(localStorage.getItem('smart_billing_db')).filter(x => x.id !== id); 
+        localStorage.setItem('smart_billing_db', JSON.stringify(l)); closeInv(); loadRecords(); 
+    } }
+    function closeInv() { document.getElementById('invoiceModal').style.display = 'none'; }
+    window.onload = applyShopSettings;
+</script>
+
+
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>نظام الحاسبة الذكي</title>
+    <style>
+      
+        
+        /* زر تشغيل الحاسبة */
+        .open-btn { padding: 15px 111px; font-size: 18px; cursor: pointer; background:  15px rgba(0,122,255,0.3); transition: 0.3s; }
+        .open-btn:hover { background: #f7a610; transform: scale(1.05); }
+
+        /* الشاشة الخلفية القاتمة */
+        .modal { display: none; position: fixed; z-index: 1; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); backdrop-filter: blur(5px); }
+
+        /* جسم الحاسبة داخل النافذة */
+        .modal-content { background: #1f61f0; margin: 10% auto; padding: 25px; border-radius: 20px; width: 320px; position: relative; animation: slideDown 0.4s ease; }
+        @keyframes slideDown { from {top: -300px; opacity: 0} to {top: 0; opacity: 1} }
+
+        .close { color: #07da34; float: left; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .close:hover { color: #fff; }
+
+        /* تنسيق الحاسبة */
+        #display { width: 100%; height: 60px; font-size: 28px; text-align: right; margin: 20px 0; border: none; padding: 10px; border-radius: 10px; background: #2d2d2d; color: #00ff88; box-sizing: border-box; }
+        .buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        button.calc-btn { padding: 15px; font-size: 18px; border: none; border-radius: 12px; cursor: pointer; background: #333; color: white; transition: 0.2s; }
+        button.calc-btn:hover { background: #e69806; }
+        .operator { background: #ff9500; color: white; }
+        .clear { background: #ff3b30; }
+        .equals { background: #f8051a; grid-column: span 2; }
+    </style>
+</head>
+<body>
+
+<!-- الزر الرئيسي -->
+<button class="open-btn" onclick="toggleCalc(true)">حاسبـــة النـــظام  </button>
+
+<!-- نافذة الحاسبة -->
+<div id="calcModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="toggleCalc(false)">&times;</span>
+        <h3 style="color: white; text-align: center; margin: 0;">حاسبة النظام</h3>
+        <input type="text" id="display" readonly placeholder="0">
+        <div class="buttons">
+            <button class="calc-btn clear" onclick="clearDisplay()">C</button>
+            <button class="calc-btn" onclick="addFunction('sqrt')">√</button>
+            <button class="calc-btn" onclick="addToDisplay('**')">^</button>
+            <button class="calc-btn operator" onclick="addToDisplay('/')">÷</button>
+            
+            <button class="calc-btn" onclick="addToDisplay('7')">7</button>
+            <button class="calc-btn" onclick="addToDisplay('8')">8</button>
+            <button class="calc-btn" onclick="addToDisplay('9')">9</button>
+            <button class="calc-btn operator" onclick="addToDisplay('*')">×</button>
+            
+            <button class="calc-btn" onclick="addToDisplay('4')">4</button>
+            <button class="calc-btn" onclick="addToDisplay('5')">5</button>
+            <button class="calc-btn" onclick="addToDisplay('6')">6</button>
+            <button class="calc-btn operator" onclick="addToDisplay('-')">-</button>
+            
+            <button class="calc-btn" onclick="addToDisplay('1')">1</button>
+            <button class="calc-btn" onclick="addToDisplay('2')">2</button>
+            <button class="calc-btn" onclick="addToDisplay('3')">3</button>
+            <button class="calc-btn operator" onclick="addToDisplay('+')">+</button>
+            
+            <button class="calc-btn" onclick="addToDisplay('0')">0</button>
+            <button class="calc-btn" onclick="addToDisplay('.')">.</button>
+            <button class="calc-btn equals" onclick="calculate()">=</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const modal = document.getElementById("calcModal");
+    const display = document.getElementById('display');
+
+    function toggleCalc(show) {
+        modal.style.display = show ? "block" : "none";
+    }
+
+    // إغلاق النافذة عند الضغط خارجها
+    window.onclick = function(event) {
+        if (event.target == modal) toggleCalc(false);
+    }
+
+    function addToDisplay(value) { display.value += value; }
+    function clearDisplay() { display.value = ''; }
+    function addFunction(type) {
+        if(type === 'sqrt' && display.value) {
+            display.value = Math.sqrt(eval(display.value));
+        }
+    }
+    function calculate() {
+        try { display.value = eval(display.value); }
+        catch (e) { display.value = "خطأ"; setTimeout(clearDisplay, 1000); }
+    }
+</script>
+
+
+
+</body>
+
+</html>
